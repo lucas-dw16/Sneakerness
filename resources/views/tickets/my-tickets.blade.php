@@ -113,24 +113,12 @@
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                 <div class="flex flex-col space-y-1">
                                     @php
-                                        $eventDate = $ticket->evenement ? \Carbon\Carbon::parse($ticket->evenement->datum) : null;
-                                        $hoursUntilEvent = $eventDate ? now()->diffInHours($eventDate, false) : 0;
-                                        $isEventInFuture = $eventDate ? $eventDate->isFuture() : false;
-                                        
+                                        $evenement = $ticket->evenement;
                                         $canModify = $ticket->status !== \App\Models\Ticket::STATUS_GEANNULEERD 
-                                            && $eventDate
-                                            && $isEventInFuture
-                                            && $hoursUntilEvent >= 24;
+                                            && $evenement
+                                            && !$evenement->isAfgelopen()
+                                            && !$evenement->isBinnen24Uur();
                                     @endphp
-
-                                    {{-- Debug Info (verwijder later) --}}
-                                    <div class="text-xs text-gray-500 border border-gray-200 p-1 rounded">
-                                        Status: {{ $ticket->status }}<br>
-                                        Event: {{ $eventDate ? $eventDate->format('Y-m-d H:i') : 'geen' }}<br>
-                                        Uren tot event: {{ $hoursUntilEvent }}<br>
-                                        In toekomst: {{ $isEventInFuture ? 'ja' : 'nee' }}<br>
-                                        Can modify: {{ $canModify ? 'JA' : 'NEE' }}
-                                    </div>
 
                                     <div class="flex items-center space-x-2">
                                         {{-- Bepaal waarom het niet kan --}}
@@ -138,10 +126,10 @@
                                             $cannotModifyReason = null;
                                             if ($ticket->status === \App\Models\Ticket::STATUS_GEANNULEERD) {
                                                 $cannotModifyReason = 'Dit ticket is al geannuleerd.';
-                                            } elseif (!$eventDate || !$isEventInFuture) {
+                                            } elseif (!$evenement || $evenement->isAfgelopen()) {
                                                 $cannotModifyReason = 'Dit evenement is al afgelopen.';
-                                            } elseif ($hoursUntilEvent < 24) {
-                                                $cannotModifyReason = 'Je kunt je ticket niet meer wijzigen of annuleren binnen 24 uur voor het evenement. Het evenement begint over ' . round($hoursUntilEvent, 1) . ' uur.';
+                                            } elseif ($evenement->isBinnen24Uur()) {
+                                                $cannotModifyReason = 'Je kunt je ticket niet meer wijzigen of annuleren binnen 24 uur voor het evenement.';
                                             }
                                         @endphp
 

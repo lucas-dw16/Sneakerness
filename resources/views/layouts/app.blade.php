@@ -96,11 +96,39 @@
                 <div class="mb-2">
                     <p class="px-4 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">🧢 Verkoper</p>
                     
-                    <a href="{{ route('tickets.index') }}" class="flex items-center px-4 py-3 mb-2 rounded-lg transition {{ request()->routeIs('tickets.*') ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:bg-gray-700' }}">
+                    <a href="{{ route('stands.beschikbaar') }}" class="flex items-center px-4 py-3 mb-2 rounded-lg transition {{ request()->routeIs('stands.beschikbaar') ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:bg-gray-700' }}">
                         <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
                         </svg>
-                        <span>🎟️ Tickets</span>
+                        <span>🏬 Beschikbare Stands</span>
+                    </a>
+
+                    <a href="{{ route('stands.index') }}" class="flex items-center px-4 py-3 mb-2 rounded-lg transition {{ request()->routeIs('stands.index') || request()->routeIs('stands.show') || request()->routeIs('stands.edit') ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:bg-gray-700' }}">
+                        <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                        </svg>
+                        <span>📦 Mijn Stands</span>
+                    </a>
+
+                    <a href="{{ route('contactpersonen.index') }}" class="flex items-center px-4 py-3 mb-2 rounded-lg transition {{ request()->routeIs('contactpersonen.*') ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:bg-gray-700' }}">
+                        <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
+                        </svg>
+                        <span>📞 Contactpersonen</span>
+                    </a>
+
+                    <a href="{{ route('evenementen.index') }}" class="flex items-center px-4 py-3 mb-2 rounded-lg transition {{ request()->routeIs('evenementen.*') ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:bg-gray-700' }}">
+                        <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                        <span>� Evenementen</span>
+                    </a>
+
+                    <a href="{{ route('profile.edit') }}" class="flex items-center px-4 py-3 mb-2 rounded-lg transition {{ request()->routeIs('profile.*') ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:bg-gray-700' }}">
+                        <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                        </svg>
+                        <span>👤 Mijn Profiel</span>
                     </a>
                 </div>
                 @endif
@@ -175,23 +203,39 @@
 
             <!-- Page Content -->
             <main class="flex-1 overflow-y-auto bg-gray-50 p-6">
-                @if (session('success'))
-                    <div class="mb-4 bg-green-100 border-l-4 border-green-500 text-green-700 px-4 py-3 rounded" role="alert">
-                        <p class="font-medium">Succes!</p>
-                        <p>{{ session('success') }}</p>
-                    </div>
-                @endif
-
-                @if (session('error'))
-                    <div class="mb-4 bg-red-100 border-l-4 border-red-500 text-red-700 px-4 py-3 rounded" role="alert">
-                        <p class="font-medium">Error!</p>
-                        <p>{{ session('error') }}</p>
-                    </div>
-                @endif
-
                 @yield('content')
                 {{ $slot ?? '' }}
             </main>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div 
+        aria-live="assertive" 
+        class="fixed top-0 inset-x-0 flex justify-center px-4 py-6 pointer-events-none z-50"
+    >
+        <div class="w-full max-w-md flex flex-col items-center space-y-4">
+            @if (session('success'))
+                <x-toast type="success" :message="session('success')" />
+            @endif
+
+            @if (session('error'))
+                <x-toast type="error" :message="session('error')" />
+            @endif
+
+            @if (session('warning'))
+                <x-toast type="warning" :message="session('warning')" />
+            @endif
+
+            @if (session('info'))
+                <x-toast type="info" :message="session('info')" />
+            @endif
+
+            @if ($errors->any())
+                @foreach ($errors->all() as $error)
+                    <x-toast type="error" :message="$error" />
+                @endforeach
+            @endif
         </div>
     </div>
 </body>

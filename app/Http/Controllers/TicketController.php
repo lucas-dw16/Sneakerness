@@ -527,17 +527,15 @@ class TicketController extends Controller
                 return redirect()->back()->with('error', 'Dit ticket is al geannuleerd.');
             }
 
-            // Check of evenement binnen 24 uur is (annuleren niet meer mogelijk)
+            // Check of evenement binnen 24 uur is of al afgelopen
             $evenement = $ticket->evenement;
-            $eventDate = $evenement ? \Carbon\Carbon::parse($evenement->datum) : null;
             
-            if ($eventDate && $eventDate->isFuture() && now()->diffInHours($eventDate, false) < 24) {
-                return redirect()->back()->with('error', 'Annuleren niet meer mogelijk. Het evenement is binnen 24 uur.');
+            if ($evenement && $evenement->isAfgelopen()) {
+                return redirect()->back()->with('error', 'Dit evenement is al afgelopen. Annuleren niet mogelijk.');
             }
-
-            // Check of evenement al geweest is
-            if ($eventDate && $eventDate->isPast()) {
-                return redirect()->back()->with('error', 'Dit evenement is al geweest. Annuleren niet mogelijk.');
+            
+            if ($evenement && $evenement->isBinnen24Uur()) {
+                return redirect()->back()->with('error', 'Annuleren niet meer mogelijk. Het evenement begint binnen 24 uur.');
             }
 
             $validated = $request->validate([
@@ -595,12 +593,15 @@ class TicketController extends Controller
                 return redirect()->back()->with('error', 'Geannuleerde tickets kunnen niet worden gewijzigd.');
             }
 
-            // Check of evenement binnen 24 uur is
+            // Check of evenement binnen 24 uur is of al afgelopen
             $evenement = $ticket->evenement;
-            $eventDate = $evenement ? \Carbon\Carbon::parse($evenement->datum) : null;
             
-            if ($eventDate && $eventDate->isFuture() && now()->diffInHours($eventDate, false) < 24) {
-                return redirect()->back()->with('error', 'Wijzigen niet meer mogelijk. Het evenement is binnen 24 uur.');
+            if ($evenement && $evenement->isAfgelopen()) {
+                return redirect()->back()->with('error', 'Dit evenement is al afgelopen.');
+            }
+            
+            if ($evenement && $evenement->isBinnen24Uur()) {
+                return redirect()->back()->with('error', 'Wijzigen niet meer mogelijk. Het evenement begint binnen 24 uur.');
             }
 
             return view('tickets.edit-own', compact('ticket'));
@@ -641,10 +642,13 @@ class TicketController extends Controller
 
             // Check of evenement binnen 24 uur is
             $evenement = $ticket->evenement;
-            $eventDate = $evenement ? \Carbon\Carbon::parse($evenement->datum) : null;
             
-            if ($eventDate && $eventDate->isFuture() && now()->diffInHours($eventDate, false) < 24) {
-                return redirect()->back()->with('error', 'Wijzigen niet meer mogelijk. Het evenement is binnen 24 uur.');
+            if ($evenement && $evenement->isAfgelopen()) {
+                return redirect()->back()->with('error', 'Dit evenement is al afgelopen.');
+            }
+            
+            if ($evenement && $evenement->isBinnen24Uur()) {
+                return redirect()->back()->with('error', 'Wijzigen niet meer mogelijk. Het evenement begint binnen 24 uur.');
             }
 
             $validated = $request->validate([

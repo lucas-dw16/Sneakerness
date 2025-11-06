@@ -78,15 +78,17 @@
                     <h2 class="text-2xl font-bold">Stands Beheer</h2>
                     <p class="text-blue-100 mt-1">Beheer alle stands en verhuurstatus</p>
                 </div>
-                <a
-                    href="{{ route('stands.create') }}"
-                    class="inline-flex items-center px-6 py-3 bg-white text-blue-600 font-semibold rounded-lg shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200"
-                >
-                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
-                    </svg>
-                    Nieuwe Stand
-                </a>
+                @if(auth()->user()->isOrganisator())
+                    <a
+                        href="{{ route('stands.create') }}"
+                        class="inline-flex items-center px-6 py-3 bg-white text-blue-600 font-semibold rounded-lg shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200"
+                    >
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+                        </svg>
+                        Nieuwe Stand
+                    </a>
+                @endif
             </div>
         </div>
 
@@ -176,34 +178,84 @@
                                 </div>
 
                                 <div class="flex items-center gap-2 pt-4 border-t border-gray-200">
-                                    <a href="{{ route('stands.edit', $stand) }}" class="flex-1 text-center px-3 py-2 bg-indigo-100 text-indigo-700 font-medium rounded-lg hover:bg-indigo-200 transition text-sm">
-                                        Bewerk
-                                    </a>
-                                    <button
-                                        type="button"
-                                        @click="$dispatch('open-modal', 'delete-stand-{{ $stand->id }}')"
-                                        class="flex-1 text-center px-3 py-2 bg-red-100 text-red-700 font-medium rounded-lg hover:bg-red-200 transition text-sm"
-                                    >
-                                        Deactiveer
-                                    </button>
+                                    @if(auth()->user()->isOrganisator())
+                                        <a href="{{ route('stands.edit', $stand) }}" class="flex-1 text-center px-3 py-2 bg-indigo-100 text-indigo-700 font-medium rounded-lg hover:bg-indigo-200 transition text-sm">
+                                            Bewerk
+                                        </a>
+                                        <button
+                                            type="button"
+                                            @click="$dispatch('open-modal', 'delete-stand-{{ $stand->id }}')"
+                                            class="flex-1 text-center px-3 py-2 bg-red-100 text-red-700 font-medium rounded-lg hover:bg-red-200 transition text-sm"
+                                        >
+                                            Deactiveer
+                                        </button>
 
-                                    <x-confirm-modal 
-                                        :name="'delete-stand-' . $stand->id"
-                                        title="Stand Deactiveren"
-                                        message="Weet je zeker dat je deze stand wilt deactiveren?"
-                                        type="warning"
-                                        confirmText="Ja, Deactiveren"
-                                    >
-                                        <x-slot name="action">
-                                            <form action="{{ route('stands.destroy', $stand) }}" method="POST" class="w-full">
+                                        <x-confirm-modal 
+                                            :name="'delete-stand-' . $stand->id"
+                                            title="Stand Deactiveren"
+                                            message="Weet je zeker dat je deze stand wilt deactiveren?"
+                                            type="warning"
+                                            confirmText="Ja, Deactiveren"
+                                        >
+                                            <x-slot name="action">
+                                                <form action="{{ route('stands.destroy', $stand) }}" method="POST" class="w-full">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="w-full px-4 py-3 bg-yellow-600 hover:bg-yellow-700 text-white font-medium rounded-lg">
+                                                        Ja, Deactiveren
+                                                    </button>
+                                                </form>
+                                            </x-slot>
+                                        </x-confirm-modal>
+                                    @elseif(auth()->user()->isVerkoper())
+                                        <div x-data="{ 
+                                            submitForm() {
+                                                document.getElementById('cancel-form-{{ $stand->id }}').submit();
+                                            }
+                                        }"
+                                        @confirmed-cancel-stand-{{ $stand->id }}.window="submitForm()"
+                                        class="flex gap-2">
+                                            <a href="{{ route('stands.show', $stand) }}" class="flex-1 text-center px-3 py-2 bg-blue-100 text-blue-700 font-medium rounded-lg hover:bg-blue-200 transition text-sm">
+                                                Details
+                                            </a>
+                                            
+                                            {{-- Wijzigen button - ALTIJD ZICHTBAAR --}}
+                                            <a href="{{ route('stands.edit', $stand) }}" class="flex-1 text-center px-3 py-2 bg-indigo-100 text-indigo-700 font-medium rounded-lg hover:bg-indigo-200 transition text-sm">
+                                                Wijzigen
+                                            </a>
+                                            
+                                            {{-- Annuleren button - ALTIJD ZICHTBAAR --}}
+                                            <button
+                                                type="button"
+                                                @click="$dispatch('open-confirm', 'cancel-stand-{{ $stand->id }}')"
+                                                class="flex-1 px-3 py-2 bg-orange-100 text-orange-700 font-medium rounded-lg hover:bg-orange-200 transition text-sm"
+                                            >
+                                                Annuleren
+                                            </button>
+
+                                            <!-- Confirm Dialog -->
+                                            <x-confirm-dialog 
+                                                :trigger="'cancel-stand-' . $stand->id"
+                                                title="Reservering Annuleren"
+                                                message="Weet je zeker dat je deze reservering wilt annuleren? De stand wordt weer beschikbaar voor andere verkopers en je kunt deze actie niet ongedaan maken."
+                                                confirmText="Ja, Annuleer Reservering"
+                                                cancelText="Nee, Behouden"
+                                                confirmColor="orange"
+                                                icon="warning"
+                                            />
+
+                                            <!-- Hidden Form -->
+                                            <form 
+                                                id="cancel-form-{{ $stand->id }}" 
+                                                action="{{ route('stands.destroy', $stand) }}" 
+                                                method="POST" 
+                                                style="display: none;"
+                                            >
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit" class="w-full px-4 py-3 bg-yellow-600 hover:bg-yellow-700 text-white font-medium rounded-lg">
-                                                    Ja, Deactiveren
-                                                </button>
                                             </form>
-                                        </x-slot>
-                                    </x-confirm-modal>
+                                        </div>
+                                    @endif
                                 </div>
                             </div>
                         </div>

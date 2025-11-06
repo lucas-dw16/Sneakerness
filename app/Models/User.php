@@ -116,4 +116,14 @@ class User extends Authenticatable
     {
         return $this->hasOne(Bezoeker::class);
     }
+
+    /**
+     * Get the verkoper profile associated with this user
+     * 
+     * @return HasOne
+     */
+    public function verkoper(): HasOne
+    {
+        return $this->hasOne(Verkoper::class);
+    }
 }

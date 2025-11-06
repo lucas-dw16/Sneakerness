@@ -13,7 +13,7 @@ class VerkoperController extends Controller
     public function index(Request $request)
     {
         try {
-            $query = Verkoper::query();
+            $query = Verkoper::with('user');
 
             if ($search = $request->input('search')) {
                 $query->where('naam', 'like', "%{$search}%");
@@ -43,7 +43,13 @@ class VerkoperController extends Controller
     public function create()
     {
         try {
-            return view('verkopers.create');
+            // Haal users op met verkoper rol die nog geen verkoper profiel hebben
+            $availableUsers = \App\Models\User::where('role', 'verkoper')
+                ->whereDoesntHave('verkoper')
+                ->orderBy('name')
+                ->get();
+            
+            return view('verkopers.create', compact('availableUsers'));
         } catch (Exception $e) {
             Log::error('Error bij openen verkoper create form', ['error' => $e->getMessage()]);
             return back()->with('error', 'Formulier kon niet worden geladen.');
@@ -54,6 +60,7 @@ class VerkoperController extends Controller
     {
         try {
             $validated = $request->validate([
+                'user_id' => 'required|exists:users,id|unique:verkopers,user_id',
                 'naam' => 'required|string|max:255',
                 'speciale_status' => 'boolean',
                 'verkoopt_soort' => 'required|string|max:255',
@@ -61,14 +68,18 @@ class VerkoperController extends Controller
                 'dagen' => 'required|in:Een,Twee',
                 'logo' => 'nullable|string|max:500',
                 'opmerking' => 'nullable|string|max:1000',
+            ], [
+                'user_id.required' => 'Selecteer een gebruiker om aan te koppelen.',
+                'user_id.exists' => 'Geselecteerde gebruiker bestaat niet.',
+                'user_id.unique' => 'Deze gebruiker heeft al een verkoper profiel.',
             ]);
 
             $validated['is_actief'] = true;
             $verkoper = Verkoper::create($validated);
 
-            Log::info('Verkoper aangemaakt', ['verkoper_id' => $verkoper->id, 'created_by' => Auth::id()]);
+            Log::info('Verkoper aangemaakt', ['verkoper_id' => $verkoper->id, 'user_id' => $validated['user_id'], 'created_by' => Auth::id()]);
 
-            return redirect()->route('verkopers.index')->with('success', "Verkoper '{$verkoper->naam}' succesvol aangemaakt!");
+            return redirect()->route('verkopers.index')->with('success', "Verkoper '{$verkoper->naam}' succesvol gekoppeld aan gebruiker!");
         } catch (\Illuminate\Validation\ValidationException $e) {
             throw $e;
         } catch (Exception $e) {
@@ -90,6 +101,9 @@ class VerkoperController extends Controller
     public function edit(Verkoper $verkoper)
     {
         try {
+            // Load user relationship voor email
+            $verkoper->load('user');
+            
             Log::info('Verkoper edit form geopend', ['verkoper_id' => $verkoper->id, 'user_id' => Auth::id()]);
             return view('verkopers.edit', compact('verkoper'));
         } catch (Exception $e) {
@@ -103,18 +117,43 @@ class VerkoperController extends Controller
         try {
             $validated = $request->validate([
                 'naam' => 'required|string|max:255',
-                'speciale_status' => 'boolean',
+                'email' => [
+                    'required',
+                    'email',
+                    'max:255',
+                    'unique:users,email,' . $verkoper->user_id
+                ],
                 'verkoopt_soort' => 'required|string|max:255',
                 'stand_type' => 'required|in:A,AA,AA+',
-                'dagen' => 'required|in:Een,Twee',
-                'logo' => 'nullable|string|max:500',
                 'is_actief' => 'boolean',
                 'opmerking' => 'nullable|string|max:1000',
+            ], [
+                'email.unique' => 'Het e-mailadres is al in gebruik.',
+                'email.required' => 'E-mailadres is verplicht.',
+                'email.email' => 'Voer een geldig e-mailadres in.',
             ]);
 
-            $verkoper->update($validated);
+            // Update verkoper gegevens
+            $verkoper->update([
+                'naam' => $validated['naam'],
+                'verkoopt_soort' => $validated['verkoopt_soort'],
+                'stand_type' => $validated['stand_type'],
+                'is_actief' => $validated['is_actief'] ?? true,
+                'opmerking' => $validated['opmerking'],
+            ]);
 
-            Log::info('Verkoper bijgewerkt', ['verkoper_id' => $verkoper->id, 'updated_by' => Auth::id()]);
+            // Update gekoppelde user email
+            if ($verkoper->user) {
+                $verkoper->user->update([
+                    'email' => $validated['email']
+                ]);
+            }
+
+            Log::info('Verkoper bijgewerkt', [
+                'verkoper_id' => $verkoper->id, 
+                'user_id' => $verkoper->user_id,
+                'updated_by' => Auth::id()
+            ]);
 
             return redirect()->route('verkopers.index')->with('success', "Verkoper '{$verkoper->naam}' succesvol bijgewerkt!");
         } catch (\Illuminate\Validation\ValidationException $e) {
@@ -128,14 +167,34 @@ class VerkoperController extends Controller
     public function destroy(Verkoper $verkoper)
     {
         try {
-            $verkoper->update(['is_actief' => false]);
+            // Check of verkoper actieve stand reserveringen heeft
+            $actieveReserveringen = $verkoper->stands()
+                ->where('verhuurd_status', true)
+                ->count();
 
-            Log::info('Verkoper gedeactiveerd', ['verkoper_id' => $verkoper->id, 'deactivated_by' => Auth::id()]);
+            if ($actieveReserveringen > 0) {
+                return redirect()->route('verkopers.index')
+                    ->with('error', "De verkoper kan niet worden verwijderd omdat er nog {$actieveReserveringen} actieve reservering(en) zijn.");
+            }
 
-            return redirect()->route('verkopers.index')->with('success', "Verkoper '{$verkoper->naam}' succesvol gedeactiveerd!");
+            // Verwijder de verkoper permanent
+            $verkoperNaam = $verkoper->naam;
+            $verkoper->delete();
+
+            Log::info('Verkoper verwijderd', [
+                'verkoper_id' => $verkoper->id,
+                'verkoper_naam' => $verkoperNaam,
+                'deleted_by' => Auth::id()
+            ]);
+
+            return redirect()->route('verkopers.index')
+                ->with('success', "Verkoper '{$verkoperNaam}' succesvol verwijderd!");
         } catch (Exception $e) {
-            Log::error('Error bij deactiveren verkoper', ['error' => $e->getMessage()]);
-            return back()->with('error', 'Er ging iets mis bij het deactiveren.');
+            Log::error('Error bij verwijderen verkoper', [
+                'verkoper_id' => $verkoper->id ?? null,
+                'error' => $e->getMessage()
+            ]);
+            return back()->with('error', 'Er ging iets mis bij het verwijderen.');
         }
     }
 }

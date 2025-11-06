@@ -56,15 +56,17 @@
                     <h2 class="text-2xl font-bold">Contactpersonen Beheer</h2>
                     <p class="text-teal-100 mt-1">Beheer alle contactpersonen en hun gegevens</p>
                 </div>
-                <a
-                    href="{{ route('contactpersonen.create') }}"
-                    class="inline-flex items-center px-6 py-3 bg-white text-teal-600 font-semibold rounded-lg shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200"
-                >
-                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
-                    </svg>
-                    Nieuwe Contactpersoon
-                </a>
+                @if(auth()->user()->isOrganisator())
+                    <a
+                        href="{{ route('contactpersonen.create') }}"
+                        class="inline-flex items-center px-6 py-3 bg-white text-teal-600 font-semibold rounded-lg shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200"
+                    >
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+                        </svg>
+                        Nieuwe Contactpersoon
+                    </a>
+                @endif
             </div>
         </div>
 
@@ -155,35 +157,73 @@
                                     @endif
                                 </div>
 
-                                <div class="flex items-center gap-2 pt-4 border-t border-gray-200">
-                                    <a href="{{ route('contactpersonen.edit', $contact) }}" class="flex-1 text-center px-3 py-2 bg-teal-100 text-teal-700 font-medium rounded-lg hover:bg-teal-200 transition text-sm">
-                                        Bewerk
-                                    </a>
-                                    <button
-                                        type="button"
-                                        @click="$dispatch('open-modal', 'delete-contact-{{ $contact->id }}')"
-                                        class="flex-1 text-center px-3 py-2 bg-red-100 text-red-700 font-medium rounded-lg hover:bg-red-200 transition text-sm"
-                                    >
-                                        Verwijder
-                                    </button>
+                                {{-- Gekoppelde Verkopers --}}
+                                @php
+                                    $gekoppeldeVerkopers = $contact->verkopers()->wherePivot('is_actief', true)->get();
+                                @endphp
+                                @if($gekoppeldeVerkopers->count() > 0)
+                                    <div class="mt-4 pt-4 border-t border-gray-200">
+                                        <p class="text-xs font-medium text-gray-500 mb-2">Gekoppelde Verkopers:</p>
+                                        <div class="flex flex-wrap gap-2">
+                                            @foreach($gekoppeldeVerkopers as $verkoper)
+                                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                                                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                                                    </svg>
+                                                    {{ $verkoper->naam }}
+                                                </span>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                @endif
 
-                                    <x-confirm-modal 
-                                        :name="'delete-contact-' . $contact->id"
-                                        title="Contactpersoon Verwijderen"
-                                        message="Weet je zeker dat je {{ $contact->naam }} wilt verwijderen?"
-                                        type="danger"
-                                        confirmText="Ja, Verwijderen"
-                                    >
-                                        <x-slot name="action">
-                                            <form action="{{ route('contactpersonen.destroy', $contact) }}" method="POST" class="w-full">
+                                <div class="flex items-center gap-2 pt-4 border-t border-gray-200">
+                                    <a href="{{ route('contactpersonen.show', $contact) }}" class="flex-1 text-center px-3 py-2 bg-indigo-100 text-indigo-700 font-medium rounded-lg hover:bg-indigo-200 transition text-sm">
+                                        Details
+                                    </a>
+                                    
+                                    @if(auth()->user()->isOrganisator())
+                                        <a href="{{ route('contactpersonen.edit', $contact) }}" class="flex-1 text-center px-3 py-2 bg-teal-100 text-teal-700 font-medium rounded-lg hover:bg-teal-200 transition text-sm">
+                                            Bewerk
+                                        </a>
+                                        
+                                        <div x-data="{ 
+                                            submitForm() {
+                                                document.getElementById('delete-form-{{ $contact->id }}').submit();
+                                            }
+                                        }"
+                                        @confirmed-delete-contact-{{ $contact->id }}.window="submitForm()">
+                                            <button
+                                                type="button"
+                                                @click="$dispatch('open-confirm', 'delete-contact-{{ $contact->id }}')"
+                                                class="flex-1 text-center px-3 py-2 bg-red-100 text-red-700 font-medium rounded-lg hover:bg-red-200 transition text-sm"
+                                            >
+                                                Verwijder
+                                            </button>
+
+                                            {{-- Confirm Dialog --}}
+                                            <x-confirm-dialog 
+                                                trigger="delete-contact-{{ $contact->id }}"
+                                                title="Contactpersoon Verwijderen"
+                                                message="Weet je zeker dat je '{{ $contact->naam }}' wilt verwijderen?"
+                                                confirmText="Ja, Verwijder"
+                                                cancelText="Annuleren"
+                                                confirmColor="red"
+                                                icon="danger"
+                                            />
+
+                                            {{-- Hidden Form --}}
+                                            <form 
+                                                id="delete-form-{{ $contact->id }}" 
+                                                action="{{ route('contactpersonen.destroy', $contact) }}" 
+                                                method="POST" 
+                                                style="display: none;"
+                                            >
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit" class="w-full px-4 py-3 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg">
-                                                    Ja, Verwijderen
-                                                </button>
                                             </form>
-                                        </x-slot>
-                                    </x-confirm-modal>
+                                        </div>
+                                    @endif
                                 </div>
                             </div>
                         </div>

@@ -90,9 +90,20 @@ class DashboardController extends Controller
         $verkoper = Verkoper::where('user_id', $user->id)->first();
         
         if (!$verkoper) {
-            // Als geen verkoper gekoppeld, redirect met melding
-            return redirect()->route('dashboard')
-                ->with('error', 'Je account is nog niet gekoppeld aan een verkoper profiel. Neem contact op met de organisatie.');
+            // Als geen verkoper profiel gekoppeld, toon melding
+            return view('dashboards.verkoper', [
+                'verkoper' => null,
+                'mijn_stands' => collect(),
+                'actieve_stands' => 0,
+                'aankomende_events' => Evenement::where('datum', '>=', now())
+                    ->where('is_actief', true)
+                    ->orderBy('datum')
+                    ->take(3)
+                    ->get(),
+                'contactpersonen_count' => 0,
+                'user' => $user,
+                'placeholder_message' => 'Je account is nog niet gekoppeld aan een verkoper profiel. Neem contact op met de organisatie.'
+            ]);
         }
 
         $mijn_stands = Stand::where('verkoper_id', $verkoper->id)

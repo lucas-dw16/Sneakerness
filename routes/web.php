@@ -31,6 +31,11 @@ Route::get('/', function () {
 
 // Auth routes worden afgehandeld door Laravel Fortify
 
+// Logout fallback voor GET requests (redirect naar dashboard met melding)
+Route::get('/logout', function () {
+    return redirect()->route('dashboard')->with('info', 'Gebruik de uitlog knop in de sidebar om uit te loggen.');
+})->name('logout.fallback');
+
 // Protected routes - alleen voor ingelogde gebruikers
 Route::middleware(['auth'])->group(function () {
     // Dashboard - toegankelijk voor alle rollen
@@ -44,6 +49,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/payment/{evenement}/checkout', [PaymentController::class, 'showPaymentPage'])->name('payment.checkout');
     Route::post('/payment/{evenement}/process', [PaymentController::class, 'processPayment'])->name('payment.process');
     Route::get('/payment/success/{ticket}', [PaymentController::class, 'success'])->name('payment.success');
+    
+    // Stand payment routes (voor verkopers)
+    Route::get('/payment/stand/{stand}', [PaymentController::class, 'createStandPayment'])->name('payment.stand.create');
+    Route::post('/payment/stand/{stand}/process', [PaymentController::class, 'processStandPayment'])->name('payment.stand.process');
+    Route::get('/payment/stand/{stand}/success', [PaymentController::class, 'standPaymentSuccess'])->name('payment.stand.success');
     
     // Ticket purchase route (voor bezoekers) - DEPRECATED, gebruik payment flow
     Route::post('/events/{evenement}/purchase', [TicketController::class, 'purchase'])->name('tickets.purchase');
@@ -72,6 +82,28 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/evenementen', [EvenementController::class, 'index'])->name('evenementen.index');
     Route::get('/evenementen/{evenement}', [EvenementController::class, 'show'])->name('evenementen.show');
 
+    // Stands - toegankelijk voor verkopers en organisators
+    // Verkopers zien alleen eigen stands, organisator ziet alles
+    Route::resource('stands', StandController::class);
+    
+    // Beschikbare stands - verkopers kunnen hier stands reserveren
+    Route::get('/beschikbare-stands', [StandController::class, 'beschikbaar'])->name('stands.beschikbaar');
+    Route::post('/stands/{stand}/reserveer', [StandController::class, 'reserveer'])->name('stands.reserveer');
+    
+    // Contactpersonen - toegankelijk voor verkopers en organisators
+    // Verkopers zien alleen eigen contactpersonen, organisator ziet alles
+    Route::resource('contactpersonen', ContactpersoonController::class)->parameters([
+        'contactpersonen' => 'contactpersoon'
+    ]);
+    
+    // Contactpersoon koppelen/ontkoppelen (alleen organisator)
+    Route::post('/contactpersonen/{contactpersoon}/koppel-verkoper', [ContactpersoonController::class, 'koppelVerkoper'])
+        ->name('contactpersonen.koppel-verkoper');
+    Route::delete('/contactpersonen/{contactpersoon}/ontkoppel-verkoper/{verkoper}', [ContactpersoonController::class, 'ontkoppelVerkoper'])
+        ->name('contactpersonen.ontkoppel-verkoper');
+    Route::delete('/contactpersonen/{contactpersoon}/ontkoppel-alle-verkopers', [ContactpersoonController::class, 'ontkoppelAlleVerkopers'])
+        ->name('contactpersonen.ontkoppel-alle-verkopers');
+
     // Routes only for Organisator role (Admin)
     Route::middleware(['App\Http\Middleware\EnsureUserHasRole:organisator'])->group(function () {
         // Instellingen - Gebruikersbeheer
@@ -84,11 +116,23 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/evenementen/{evenement}', [EvenementController::class, 'update'])->name('evenementen.update');
         Route::delete('/evenementen/{evenement}', [EvenementController::class, 'destroy'])->name('evenementen.destroy');
         
-        // Entity management
+        // Verkoper management (alleen voor admins)
         Route::resource('verkopers', VerkoperController::class);
-        Route::resource('stands', StandController::class);
-        Route::resource('contactpersonen', ContactpersoonController::class);
+        
+        // Contact-verkoper koppeling
         Route::resource('contact-per-verkopers', ContactPerVerkoperController::class);
+        
+        // Toast Demo (only for development/testing)
+        Route::get('/demo/toast', function () {
+            return view('demo-toast');
+        })->name('demo.toast.show');
+        
+        Route::post('/demo/toast', function () {
+            $type = request('type', 'info');
+            $message = request('message', 'Test melding');
+            
+            return redirect()->route('demo.toast.show')->with($type, $message);
+        })->name('demo.toast');
     });
 });
 

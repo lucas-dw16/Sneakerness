@@ -12,11 +12,36 @@
         <form action="{{ route('verkopers.store') }}" method="POST" class="p-6 space-y-6">
             @csrf
 
+            {{-- Gebruiker Selectie --}}
+            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                <label for="user_id" class="block text-sm font-bold text-blue-900 mb-2">
+                    👤 Koppel aan Gebruiker *
+                </label>
+                <select id="user_id" name="user_id" required
+                    class="block w-full px-4 py-3 border-2 border-blue-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white">
+                    <option value="">Selecteer een gebruiker met verkoper rol...</option>
+                    @forelse($availableUsers as $user)
+                        <option value="{{ $user->id }}" {{ old('user_id') == $user->id ? 'selected' : '' }}>
+                            {{ $user->name }} ({{ $user->email }})
+                        </option>
+                    @empty
+                        <option value="" disabled>Geen beschikbare gebruikers - Maak eerst een user aan met rol 'verkoper'</option>
+                    @endforelse
+                </select>
+                <p class="mt-2 text-xs text-blue-700">
+                    💡 Alleen users met de rol 'verkoper' die nog geen verkoper-profiel hebben worden getoond
+                </p>
+                @error('user_id')
+                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                    <label for="naam" class="block text-sm font-medium text-gray-700 mb-2">Naam *</label>
+                    <label for="naam" class="block text-sm font-medium text-gray-700 mb-2">Bedrijfsnaam *</label>
                     <input type="text" id="naam" name="naam" value="{{ old('naam') }}" required
-                        class="block w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                        class="block w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                        placeholder="Bijv: Sneaker Palace">
                     @error('naam')
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror

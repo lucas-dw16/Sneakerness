@@ -168,7 +168,9 @@
                     <table class="min-w-full divide-y divide-gray-200">
                         <thead class="bg-gray-50">
                             <tr>
+                                @if(!auth()->user()->isBezoeker())
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+                                @endif
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Bezoeker</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Evenement</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tijdslot</th>
@@ -185,9 +187,11 @@
                         <tbody class="bg-white divide-y divide-gray-200">
                             @foreach($tickets as $ticket)
                             <tr class="hover:bg-gray-50 transition">
+                                @if(!auth()->user()->isBezoeker())
                                 <td class="px-4 py-4 whitespace-nowrap">
                                     <span class="text-sm font-mono text-gray-600">#{{ $ticket->id }}</span>
                                 </td>
+                                @endif
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <div class="flex items-center">
                                         <div class="shrink-0 h-10 w-10 bg-gradient-to-br from-emerald-400 to-green-500 rounded-full flex items-center justify-center text-white font-bold">

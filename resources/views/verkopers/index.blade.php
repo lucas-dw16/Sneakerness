@@ -130,9 +130,9 @@
                 <thead class="bg-gray-50">
                     <tr>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Verkoper</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">E-mail</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Verkoopt</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dagen</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                         <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Acties</th>
                     </tr>
@@ -147,11 +147,11 @@
                                 </div>
                                 <div class="ml-4">
                                     <div class="text-sm font-medium text-gray-900">{{ $verkoper->naam }}</div>
-                                    @if($verkoper->speciale_status)
-                                        <div class="text-xs text-purple-600 font-semibold">⭐ Partner</div>
-                                    @endif
                                 </div>
                             </div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="text-sm text-gray-900">{{ $verkoper->user->email ?? '-' }}</div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full 
@@ -161,11 +161,6 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $verkoper->verkoopt_soort }}</td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="px-2 py-1 text-xs font-medium rounded {{ $verkoper->dagen === 'Twee' ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-800' }}">
-                                {{ $verkoper->dagen }} {{ $verkoper->dagen === 'Een' ? 'dag' : 'dagen' }}
-                            </span>
-                        </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             @if($verkoper->is_actief)
                                 <span class="flex items-center text-xs font-medium text-green-600">
@@ -187,36 +182,46 @@
                                     </svg>
                                     Bewerk
                                 </a>
-                                <button
-                                    type="button"
-                                    @click="$dispatch('open-modal', 'delete-verkoper-{{ $verkoper->id }}')"
-                                    class="inline-flex items-center px-3 py-1.5 bg-red-100 text-red-700 font-medium rounded-lg hover:bg-red-200 transition"
-                                >
-                                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                                    </svg>
-                                    Deactiveer
-                                </button>
+                                
+                                <div x-data="{ 
+                                    submitForm() {
+                                        document.getElementById('delete-form-{{ $verkoper->id }}').submit();
+                                    }
+                                }"
+                                @confirmed-delete-verkoper-{{ $verkoper->id }}.window="submitForm()">
+                                    <button
+                                        type="button"
+                                        @click="$dispatch('open-confirm', 'delete-verkoper-{{ $verkoper->id }}')"
+                                        class="inline-flex items-center px-3 py-1.5 bg-red-100 text-red-700 font-medium rounded-lg hover:bg-red-200 transition"
+                                    >
+                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                        </svg>
+                                        Verwijder
+                                    </button>
 
-                                {{-- Delete Confirmation Modal --}}
-                                <x-confirm-modal 
-                                    :name="'delete-verkoper-' . $verkoper->id"
-                                    title="Verkoper Deactiveren"
-                                    :message="'Weet je zeker dat je verkoper \'' . $verkoper->naam . '\' wilt deactiveren?'"
-                                    type="warning"
-                                    confirmText="Ja, Deactiveren"
-                                    cancelText="Annuleren"
-                                >
-                                    <x-slot name="action">
-                                        <form action="{{ route('verkopers.destroy', $verkoper) }}" method="POST" class="w-full">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="w-full inline-flex justify-center items-center px-4 py-3 bg-yellow-600 hover:bg-yellow-700 border border-transparent rounded-lg font-medium text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-500 transition shadow-lg">
-                                                Ja, Deactiveren
-                                            </button>
-                                        </form>
-                                    </x-slot>
-                                </x-confirm-modal>
+                                    {{-- Confirm Dialog --}}
+                                    <x-confirm-dialog 
+                                        trigger="delete-verkoper-{{ $verkoper->id }}"
+                                        title="Verkoper Verwijderen"
+                                        message="Weet je zeker dat je '{{ $verkoper->naam }}' permanent wilt verwijderen?"
+                                        confirmText="Ja, Verwijder"
+                                        cancelText="Annuleren"
+                                        confirmColor="red"
+                                        icon="danger"
+                                    />
+
+                                    {{-- Hidden Form --}}
+                                    <form 
+                                        id="delete-form-{{ $verkoper->id }}" 
+                                        action="{{ route('verkopers.destroy', $verkoper) }}" 
+                                        method="POST" 
+                                        style="display: none;"
+                                    >
+                                        @csrf
+                                        @method('DELETE')
+                                    </form>
+                                </div>
                             </div>
                         </td>
                     </tr>

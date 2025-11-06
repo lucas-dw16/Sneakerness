@@ -18,6 +18,9 @@ class Evenement extends Model
     protected $fillable = [
         'naam',
         'datum',
+        'starttijd',
+        'eindtijd',
+        'einddatum',
         'ticket_prijs',
         'locatie',
         'aantal_tickets_per_tijdslot',
@@ -28,6 +31,7 @@ class Evenement extends Model
 
     protected $casts = [
         'datum' => 'date',
+        'einddatum' => 'date',
         'ticket_prijs' => 'decimal:2',
         'is_actief' => 'boolean',
         'datum_aangemaakt' => 'datetime',
@@ -42,5 +46,32 @@ class Evenement extends Model
     public function stands(): HasMany
     {
         return $this->hasMany(Stand::class);
+    }
+
+    /**
+     * Check of evenement is afgelopen (einddatum + eindtijd is verstreken)
+     */
+    public function isAfgelopen(): bool
+    {
+        $einddatum = $this->einddatum ?? $this->datum;
+        $eindtijd = $this->eindtijd ?? '23:59:59';
+        
+        // Parse einddatum als Carbon date en combineer met eindtijd
+        $eindDateTime = \Carbon\Carbon::parse($einddatum)->setTimeFromTimeString($eindtijd);
+        
+        return now()->greaterThan($eindDateTime);
+    }
+
+    /**
+     * Check of evenement binnen 24 uur begint
+     */
+    public function isBinnen24Uur(): bool
+    {
+        $starttijd = $this->starttijd ?? '00:00:00';
+        
+        // Parse datum als Carbon date en combineer met starttijd
+        $startDateTime = \Carbon\Carbon::parse($this->datum)->setTimeFromTimeString($starttijd);
+        
+        return $startDateTime->isFuture() && now()->diffInHours($startDateTime, false) < 24;
     }
 }

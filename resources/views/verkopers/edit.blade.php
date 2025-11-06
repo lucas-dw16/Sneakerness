@@ -24,6 +24,15 @@
                 </div>
 
                 <div>
+                    <label for="email" class="block text-sm font-medium text-gray-700 mb-2">E-mailadres *</label>
+                    <input type="email" id="email" name="email" value="{{ old('email', $verkoper->user->email ?? '') }}" required
+                        class="block w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                    @error('email')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
                     <label for="verkoopt_soort" class="block text-sm font-medium text-gray-700 mb-2">Verkoopt Soort *</label>
                     <input type="text" id="verkoopt_soort" name="verkoopt_soort" value="{{ old('verkoopt_soort', $verkoper->verkoopt_soort) }}" required
                         class="block w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
@@ -42,40 +51,6 @@
                         <option value="AA+" {{ old('stand_type', $verkoper->stand_type) == 'AA+' ? 'selected' : '' }}>Type AA+</option>
                     </select>
                     @error('stand_type')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                <div>
-                    <label for="dagen" class="block text-sm font-medium text-gray-700 mb-2">Dagen *</label>
-                    <select id="dagen" name="dagen" required
-                        class="block w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
-                        <option value="">Selecteer dagen</option>
-                        <option value="Een" {{ old('dagen', $verkoper->dagen) == 'Een' ? 'selected' : '' }}>Een dag</option>
-                        <option value="Twee" {{ old('dagen', $verkoper->dagen) == 'Twee' ? 'selected' : '' }}>Twee dagen</option>
-                    </select>
-                    @error('dagen')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                <div>
-                    <label for="logo" class="block text-sm font-medium text-gray-700 mb-2">Logo URL</label>
-                    <input type="url" id="logo" name="logo" value="{{ old('logo', $verkoper->logo) }}"
-                        class="block w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
-                    @error('logo')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                <div>
-                    <label class="flex items-center space-x-2 cursor-pointer">
-                        <input type="checkbox" id="speciale_status" name="speciale_status" value="1" 
-                            {{ old('speciale_status', $verkoper->speciale_status) ? 'checked' : '' }}
-                            class="w-5 h-5 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
-                        <span class="text-sm font-medium text-gray-700">⭐ Partner Status</span>
-                    </label>
-                    @error('speciale_status')
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
                 </div>

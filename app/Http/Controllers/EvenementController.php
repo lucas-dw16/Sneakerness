@@ -46,7 +46,7 @@ class EvenementController extends Controller
 
             // Query builder met eager loading voor performance
             $query = Evenement::query()
-                ->withCount(['stands', 'tickets', 'prijzen']);
+                ->withCount(['stands', 'tickets']);
 
             // Search functionaliteit
             if ($search = $request->input('search')) {
@@ -144,7 +144,11 @@ class EvenementController extends Controller
             $validated = $request->validate([
                 'naam' => 'required|string|max:255',
                 'datum' => 'required|date|after_or_equal:today',
+                'starttijd' => 'nullable|date_format:H:i',
+                'eindtijd' => 'nullable|date_format:H:i',
+                'einddatum' => 'nullable|date|after_or_equal:datum',
                 'locatie' => 'required|string|max:255',
+                'ticket_prijs' => 'required|numeric|min:0',
                 'aantal_tickets_per_tijdslot' => 'required|integer|min:1',
                 'beschikbare_stands' => 'required|integer|min:0',
                 'opmerking' => 'nullable|string|max:1000',
@@ -152,9 +156,14 @@ class EvenementController extends Controller
                 'naam.required' => 'Naam is verplicht',
                 'datum.required' => 'Datum is verplicht',
                 'datum.after_or_equal' => 'Datum moet vandaag of in de toekomst zijn',
+                'einddatum.after_or_equal' => 'Einddatum moet op of na de startdatum zijn',
                 'locatie.required' => 'Locatie is verplicht',
+                'ticket_prijs.required' => 'Ticket prijs is verplicht',
+                'ticket_prijs.min' => 'Ticket prijs moet minimaal €0.00 zijn',
                 'aantal_tickets_per_tijdslot.min' => 'Minimaal 1 ticket per tijdslot',
                 'beschikbare_stands.min' => 'Beschikbare stands kan niet negatief zijn',
+                'starttijd.date_format' => 'Starttijd moet in het formaat HH:MM zijn',
+                'eindtijd.date_format' => 'Eindtijd moet in het formaat HH:MM zijn',
             ]);
 
             // Standaard is_actief op true
@@ -207,7 +216,7 @@ class EvenementController extends Controller
             ]);
 
             // Laad relaties
-            $evenement->load(['stands', 'tickets', 'prijzen']);
+            $evenement->load(['stands', 'tickets']);
 
             return view('evenementen.show', compact('evenement'));
 
@@ -230,6 +239,12 @@ class EvenementController extends Controller
     public function edit(Evenement $evenement)
     {
         try {
+            // Alleen organisators mogen evenementen bewerken
+            if (!Auth::user()->isOrganisator()) {
+                return redirect()->route('evenementen.index')
+                    ->with('error', 'Je hebt geen toestemming om evenementen te bewerken.');
+            }
+
             Log::info('Evenement edit form wordt geopend', [
                 'evenement_id' => $evenement->id,
                 'user_id' => Auth::id()
@@ -257,6 +272,39 @@ class EvenementController extends Controller
     public function update(Request $request, Evenement $evenement)
     {
         try {
+            // Alleen organisators mogen evenementen bewerken
+            if (!Auth::user()->isOrganisator()) {
+                return redirect()->route('evenementen.index')
+                    ->with('error', 'Je hebt geen toestemming om evenementen te bewerken.');
+            }
+
+            // Check of evenement al is afgelopen
+            if ($evenement->isAfgelopen()) {
+                return back()
+                    ->with('error', 'Dit evenement is al afgelopen en kan niet meer worden gewijzigd.');
+            }
+
+            // Check of evenement actieve tickets heeft
+            $activeTickets = $evenement->tickets()
+                ->whereIn('status', ['betaald', 'actief'])
+                ->count();
+
+            if ($activeTickets > 0) {
+                return back()
+                    ->with('error', "Dit evenement heeft {$activeTickets} actieve ticket(s) en kan niet meer worden gewijzigd. Neem contact op met support.");
+            }
+
+            // Check of evenement verhuurde stands heeft
+            $verhuurdeStands = $evenement->stands()
+                ->where('verhuurd_status', true)
+                ->whereNotNull('verkoper_id')
+                ->count();
+
+            if ($verhuurdeStands > 0) {
+                return back()
+                    ->with('error', "Dit evenement heeft {$verhuurdeStands} verhuurde stand(s) en kan niet meer worden gewijzigd.");
+            }
+
             Log::info('Start bijwerken evenement', [
                 'evenement_id' => $evenement->id,
                 'user_id' => Auth::id(),
@@ -266,11 +314,24 @@ class EvenementController extends Controller
             $validated = $request->validate([
                 'naam' => 'required|string|max:255',
                 'datum' => 'required|date',
+                'starttijd' => 'nullable|date_format:H:i',
+                'eindtijd' => 'nullable|date_format:H:i',
+                'einddatum' => 'nullable|date|after_or_equal:datum',
                 'locatie' => 'required|string|max:255',
+                'ticket_prijs' => 'required|numeric|min:0',
                 'aantal_tickets_per_tijdslot' => 'required|integer|min:1',
                 'beschikbare_stands' => 'required|integer|min:0',
                 'is_actief' => 'boolean',
                 'opmerking' => 'nullable|string|max:1000',
+            ], [
+                'naam.required' => 'Naam is verplicht',
+                'datum.required' => 'Datum is verplicht',
+                'einddatum.after_or_equal' => 'Einddatum moet op of na de startdatum zijn',
+                'locatie.required' => 'Locatie is verplicht',
+                'ticket_prijs.required' => 'Ticket prijs is verplicht',
+                'ticket_prijs.min' => 'Ticket prijs moet minimaal €0.00 zijn',
+                'aantal_tickets_per_tijdslot.min' => 'Minimaal 1 ticket per tijdslot',
+                'beschikbare_stands.min' => 'Beschikbare stands kan niet negatief zijn',
             ]);
 
             $oldData = $evenement->toArray();
@@ -320,28 +381,61 @@ class EvenementController extends Controller
     public function destroy(Evenement $evenement)
     {
         try {
+            // Alleen organisators mogen evenementen verwijderen
+            if (!Auth::user()->isOrganisator()) {
+                return redirect()->route('evenementen.index')
+                    ->with('error', 'Je hebt geen toestemming om evenementen te verwijderen.');
+            }
+
+            // Check of evenement bezig is of binnen 24 uur
+            if ($evenement->isBinnen24Uur() && !$evenement->isAfgelopen()) {
+                return back()
+                    ->with('error', 'Een lopend evenement of evenement dat binnen 24 uur begint kan niet worden gedeactiveerd.');
+            }
+
             Log::info('Start deactiveren evenement', [
                 'evenement_id' => $evenement->id,
                 'naam' => $evenement->naam,
                 'user_id' => Auth::id()
             ]);
 
-            // Check of er actieve relaties zijn
-            $activeStands = $evenement->stands()->where('is_beschikbaar', true)->count();
-            $activeTickets = $evenement->tickets()->where('is_betaald', true)->count();
+            // Check actieve tickets
+            $activeTickets = $evenement->tickets()
+                ->whereIn('status', ['betaald', 'actief'])
+                ->count();
 
-            if ($activeStands > 0 || $activeTickets > 0) {
+            // Check verhuurde stands
+            $verhuurdeStands = $evenement->stands()
+                ->where('verhuurd_status', true)
+                ->whereNotNull('verkoper_id')
+                ->count();
+
+            // Als er actieve relaties zijn, geef duidelijke melding
+            if ($activeTickets > 0 && $verhuurdeStands > 0) {
                 Log::warning('Evenement kan niet worden gedeactiveerd vanwege actieve relaties', [
                     'evenement_id' => $evenement->id,
-                    'active_stands' => $activeStands,
-                    'active_tickets' => $activeTickets
+                    'active_tickets' => $activeTickets,
+                    'verhuurd e_stands' => $verhuurdeStands
                 ]);
 
-                return back()->with('warning', 
-                    "Evenement '{$evenement->naam}' heeft nog actieve stands of tickets en kan niet worden gedeactiveerd."
+                return back()->with('error', 
+                    "Evenement '{$evenement->naam}' heeft nog actieve stands ({$verhuurdeStands}) en tickets ({$activeTickets}) en kan niet worden gedeactiveerd."
                 );
             }
 
+            if ($activeTickets > 0) {
+                return back()->with('error', 
+                    "Evenement '{$evenement->naam}' heeft nog {$activeTickets} actieve ticket(s) en kan niet worden gedeactiveerd."
+                );
+            }
+
+            if ($verhuurdeStands > 0) {
+                return back()->with('error', 
+                    "Evenement '{$evenement->naam}' heeft nog {$verhuurdeStands} verhuurde stand(s) en kan niet worden gedeactiveerd."
+                );
+            }
+
+            // Alles ok, deactiveer het evenement
             $evenement->update(['is_actief' => false]);
 
             Log::info('Evenement succesvol gedeactiveerd', [
